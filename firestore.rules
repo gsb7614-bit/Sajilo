@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidUserWorkspacePref(data) {
+      return data.keys().hasAll(['uid', 'theme', 'pinnedGuildIds', 'compactTables', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'theme', 'pinnedGuildIds', 'compactTables', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.theme is string
+        && (data.theme == 'dark' || data.theme == 'light')
+        && data.compactTables is bool
+        && data.pinnedGuildIds is list
+        && data.pinnedGuildIds.size() <= 10
+        && (data.pinnedGuildIds.size() == 0 || (data.pinnedGuildIds[0] is string && data.pinnedGuildIds[0].size() <= 64))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGuildConfigBackup(data, guildId) {
+      return data.keys().hasAll(['ownerUid', 'guildId', 'guildName', 'prefix', 'locale', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'guildId', 'guildName', 'prefix', 'locale', 'updatedAt'])
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.guildId is string
+        && isValidId(data.guildId)
+        && data.guildId == guildId
+        && data.guildName is string
+        && data.guildName.size() >= 1
+        && data.guildName.size() <= 120
+        && data.prefix is string
+        && data.prefix.size() >= 1
+        && data.prefix.size() <= 8
+        && data.locale is string
+        && data.locale.size() >= 2
+        && data.locale.size() <= 16
+        && data.updatedAt == request.time;
+    }
+
+    // Connection check document (read-only ping)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Per-user workspace preferences (strictly owner-isolated)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserWorkspacePref(incoming());
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserWorkspacePref(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'pinnedGuildIds', 'compactTables', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // Per-guild cloud configuration snapshot
+    match /workspaces/{guildId} {
+      allow get: if isSignedIn() && isValidId(guildId) && resource.data.ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(guildId)
+        && isValidGuildConfigBackup(incoming(), guildId);
+      allow update: if isVerifiedUser()
+        && isValidId(guildId)
+        && existing().ownerUid == request.auth.uid
+        && isValidGuildConfigBackup(incoming(), guildId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().guildId == existing().guildId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['guildName', 'prefix', 'locale', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(guildId) && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

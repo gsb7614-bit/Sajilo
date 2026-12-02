@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "UserWorkspacePref": {
+      "title": "UserWorkspacePref",
+      "description": "Cloud-synced dashboard workspace preferences and pinned Discord server IDs for an authenticated Firebase user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Preferred dashboard color theme"
+        },
+        "pinnedGuildIds": {
+          "type": "array",
+          "description": "Pinned Discord server IDs (max 10)"
+        },
+        "compactTables": {
+          "type": "boolean",
+          "description": "Whether high-density table mode is active"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last preference update"
+        }
+      },
+      "required": ["uid", "theme", "pinnedGuildIds", "compactTables", "updatedAt"]
+    },
+    "GuildConfigBackup": {
+      "title": "GuildConfigBackup",
+      "description": "Cloud snapshot of a Discord server configuration saved by its verified manager.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guildId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guildName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "prefix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "guildId", "guildName", "prefix", "locale", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspacePref" },
+      "description": "Stores per-user cloud-synced dashboard preferences."
+    },
+    "/workspaces/{guildId}": {
+      "schema": { "$ref": "#/entities/GuildConfigBackup" },
+      "description": "Stores per-guild cloud configuration snapshots owned by verified managers."
+    }
+  }
+}

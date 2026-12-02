@@ -1,0 +1,6 @@
+{
+  "name": "SAJILO — Discord Bot Dashboard",
+  "description": "All-in-One Discord Bot control plane with live Discord.js gateway telemetry, Discord OAuth2 server management, AI features, and private owner administration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
